@@ -32,10 +32,10 @@ const sb = supabase.createClient(BASE, CLE, { auth: { storage: memoire, persistS
 
 const ACT = { orpaillage: "Orpaillage", vanille: "Récolte", frangipanier: "Frangipanier", plantation: "Plantation" };
 const QT = { timing: "Cercle (Espace)", hold: "Maintien", alternate: "Alternance", sequence: "Série", "?": "Inconnu" };
-const KIND = { cycle: ["Cycle terminé", "p-gold"], qte_fail: ["QTE raté", "p-bad"], start: ["Démarrage", "p-ok"], stop: ["Arrêt", "p-mut"], fill: ["Seau rempli", "p-tq"], command: ["Ordre de l'admin", "p-warn"], error: ["Erreur", "p-bad"] };
+const KIND = { cycle: ["Cycle terminé", "p-gold"], qte_fail: ["QTE raté", "p-bad"], start: ["Démarrage", "p-ok"], stop: ["Arrêt", "p-mut"], fill: ["Seau rempli", "p-tq"], command: ["Ordre de l'admin", "p-warn"], repas: ["Repas", "p-ok"], alerte: ["Alerte", "p-warn"], error: ["Erreur", "p-bad"] };
 const RKIND = { qte_rate: ["QTE raté", "p-bad"], qte_manquant: ["QTE manquant", "p-warn"], touche_inconnue: ["Touche inconnue", "p-warn"], timing: ["Timing", "p-warn"], detection: ["Détection", "p-warn"], manuel: ["Signalé par le joueur", "p-gold"], diagnostic: ["Vérification de config", "p-mut"] };
 const RSTAT = { nouveau: ["À traiter", "p-bad"], vu: ["Vu", "p-warn"], corrige: ["Corrigé", "p-ok"] };
-const LACT = { inscription: ["Inscription", "p-gold"], autorise: ["Autorisé", "p-ok"], bloque: ["Bloqué", "p-bad"], pseudo: ["Pseudo modifié", "p-mut"], note: ["Note", "p-mut"], role: ["Rôle", "p-warn"], version: ["Version publiée", "p-gold"], inscriptions: ["Mode d'inscription", "p-warn"], annonce: ["Annonce", "p-warn"], purge: ["Maintenance", "p-mut"], suppression: ["Compte supprimé", "p-bad"] };
+const LACT = { alertes: ["Alertes Discord", "p-tq"], inscription: ["Inscription", "p-gold"], autorise: ["Autorisé", "p-ok"], bloque: ["Bloqué", "p-bad"], pseudo: ["Pseudo modifié", "p-mut"], note: ["Note", "p-mut"], role: ["Rôle", "p-warn"], version: ["Version publiée", "p-gold"], inscriptions: ["Mode d'inscription", "p-warn"], annonce: ["Annonce", "p-warn"], purge: ["Maintenance", "p-mut"], suppression: ["Compte supprimé", "p-bad"] };
 const ALVL = { info: ["info", "Information"], important: ["alerte", "Important"], maintenance: ["outil", "Maintenance"] };
 const de = (table, cle, defaut) => Object.hasOwn(table, cle ?? "") ? table[cle] : defaut;       // jamais « constructor », « __proto__ »...
 const nomAct = a => de(ACT, a, a || ""), nomQte = q => de(QT, q, q || "");
@@ -124,7 +124,7 @@ const VIEWS = {
   history: { i: "historique", t: () => "Historique", s: () => "Tous les événements envoyés par les bots", f: () => loadHistory() },
   telegrams: { i: "telegrammes", t: () => "Télégrammes", s: () => "Le carnet d'adresses du serveur, et ton carnet privé", f: () => loadTelegrams() },
   log: { i: "journal", t: () => "Journal admin", s: () => "Qui a fait quoi, et quand", adm: true, f: () => loadLog() },
-  settings: { i: "parametres", t: () => "Paramètres", s: () => "Inscriptions, annonce, mises à jour et ménage", adm: true, f: () => loadSettings() },
+  settings: { i: "parametres", t: () => "Paramètres", s: () => "Inscriptions, annonce, alertes, mises à jour et ménage", adm: true, f: () => loadSettings() },
   download: { i: "telecharger", t: () => "Télécharger", s: () => "Le bot et ses mises à jour", f: () => loadRelease() }
 };
 function buildNav() {
@@ -170,10 +170,11 @@ const hours = l => { const m = new Map((l || []).map(x => [x.h, x.c])); return A
 function botCard(p) {
   const s = status[p.id] || {}, ol = online(s);
   const infos = [s.water != null ? `Eau ${s.water} %` : "", s.bucket_left != null && s.activity === "orpaillage" ? `Seau ${s.bucket_left}/5` : "", s.last_qte ? `Dernier QTE : ${nomQte(s.last_qte)}` : ""].filter(Boolean).join(" \u00b7 ");
+  const bas = n => n <= 10 ? "t-bad" : n <= 35 ? "t-warn" : "", vie = s.faim != null && s.soif != null ? h`<div class="note">Faim <b class="${bas(s.faim)}">${s.faim} %</b> \u00b7 Soif <b class="${bas(s.soif)}">${s.soif} %</b></div>` : "";
   return h`<div class="card bot"><div class="row"><span class="dot ${ol ? "on" : ""}"></span>${lien(p.id, nomP(p))}<div class="sp"></div>${etatBot(p)}</div>
     <div class="meta">${nomAct(s.activity) || "Pas encore lancé"} \u00b7 version ${p.bot_version || "?"} \u00b7 ${ago(s.updated_at)}</div>
     <div class="stats"><div><b>${nf(s.cycles)}</b><span>cycles</span></div><div><b class="t-ok">${nf(s.qte_ok)}</b><span>QTE réussis</span></div><div><b class="t-bad">${nf(s.qte_fail)}</b><span>QTE ratés</span></div></div>
-    <div class="note">${infos}</div>${s.water != null ? h`<div class="jauge"><i class="f-tq" data-l="${s.water}"></i></div>` : ""}
+    <div class="note">${infos}</div>${vie}${s.water != null ? h`<div class="jauge"><i class="f-tq" data-l="${s.water}"></i></div>` : ""}
     <div class="msg" title="${s.last_msg}">${s.last_msg}</div>${isAdm() && p.id !== me.id ? h`<div class="row">${btnAcces(p)}<button type="button" class="b" data-do="modifier" data-id="${p.id}">Contrôler</button></div>` : ""}</div>`;
 }
 function renderLive() {
@@ -359,10 +360,10 @@ async function ordre(id, cmd, arg) {
 
 // ------------------------------------------------------------------ historique, journal
 function details(d) {
-  const nom = { qte: "QTE", n: "n°", duree: "durée", eau: "eau", type: "type", raison: "raison", cycles: "cycles", rates: "ratés", v: "version", retard: "retard du cercle", vit: "vitesse du cercle", message: "message", mode: "mode", or: "or", commande: "ordre", resultat: "résultat" };
+  const nom = { qte: "QTE", n: "n°", duree: "durée", eau: "eau", type: "type", raison: "raison", cycles: "cycles", rates: "ratés", v: "version", retard: "retard du cercle", vit: "vitesse du cercle", message: "message", mode: "mode", or: "or", commande: "ordre", resultat: "résultat", faim: "faim", soif: "soif", besoin: "jauge", avant: "avant", apres: "après" };
   return Object.entries(d || {}).map(([a, b]) => {
     if (a === "types" || a === "fails") return (a === "types" ? "joués : " : "ratés : ") + Object.entries(b || {}).map(([k, n]) => `${nomQte(k)} ${n}`).join(", ");
-    if (a === "type") b = nomQte(b); if (a === "retard") b += " ms"; if (a === "vit") b += " °/s"; if (a === "eau") b += " %";
+    if (a === "type") b = nomQte(b); if (a === "retard") b += " ms"; if (a === "vit") b += " °/s"; if (["faim", "soif", "avant", "apres"].includes(a)) b += " %"; if (a === "eau" && !/%/.test(b)) b += " %";
     return `${de(nom, a, a)} : ${typeof b === "object" ? JSON.stringify(b) : b}`;
   }).join(" \u00b7 ");
 }
@@ -471,9 +472,35 @@ async function loadSettings() {
   const S = settings || { auto_allow: true, announce_level: "info" }, { count: n } = await sb.from("events").select("id", { count: "exact", head: true }); if (view !== "settings") return;
   rendre(el, h`<div class="grid g2"><div class="card"><h3>Nouveaux joueurs</h3>${[["1", "Libres", "Celui qui choisit un pseudo peut utiliser le bot tout de suite. Tu bloques ceux que tu ne connais pas."], ["0", "Sur validation", "Le bot refuse de démarrer tant que tu n'as pas autorisé le joueur. C'est le plus sûr."]].map(([v, t, d]) => h`<label class="opt ${(v === "1") === S.auto_allow ? "on" : ""}"><input type="radio" name="st-al" value="${v}" data-chg="inscriptions" ${(v === "1") === S.auto_allow ? h`checked` : ""}><span><b>${t}</b><span class="note">${d}</span></span></label>`)}</div>
     <div class="card"><h3>Annonce aux joueurs</h3><textarea id="st-ann" maxlength="500" data-inp="apercu" aria-label="Annonce" placeholder="Ex : Redémarrage du serveur à 21 h, arrêtez vos bots 5 minutes avant.">${S.announce}</textarea><div class="row outils"><select id="st-lvl" data-chg="apercu" aria-label="Importance">${Object.entries(ALVL).map(([k, [, t]]) => h`<option value="${k}">${t}</option>`)}</select><div class="sp"></div><button type="button" class="b" data-do="annonce-effacer">Effacer</button><button type="button" class="b g" data-do="annonce-publier">Publier</button></div><p class="note">Affichée dans le bot et en haut du panel.</p><div id="st-prev"></div></div>
-    <div class="card"><h3>Mise à jour du bot</h3><p>Version publiée : <b>${REL ? REL.version : "?"}</b> <span class="note">${REL ? ago(REL.updated_at) : ""}</span></p><ol class="note"><li>Double-clique sur CONSTRUIRE_EXE.bat, puis essaie le nouveau BotReckless.exe.</li><li>Sur Google Drive : clic droit sur BotReckless.exe, « Gérer les versions », « Importer une nouvelle version ».</li><li>Écris ici le même numéro de version, puis publie : les bots la proposent dans l'heure.</li></ol><div class="row"><input id="rel-v" size="7" maxlength="12" placeholder="4.1" aria-label="Version"><input id="rel-n" class="flex1" maxlength="500" placeholder="Nouveautés, affichées aux joueurs" aria-label="Nouveautés"><button type="button" class="b g" data-do="publier">Publier</button></div><p class="note">À partir de la 4.0, un bot refuse tout fichier qui n'est pas signé avec ta clé ou dont la version ne correspond pas.</p></div>
+    <div class="card"><h3>Mise à jour du bot</h3><p>Version publiée : <b>${REL ? REL.version : "?"}</b> <span class="note">${REL ? ago(REL.updated_at) : ""}</span></p><ol class="note"><li>Double-clique sur CONSTRUIRE_EXE.bat, puis essaie le nouveau BotReckless.exe.</li><li>Sur Google Drive : clic droit sur BotReckless.exe, « Gérer les versions », « Importer une nouvelle version ».</li><li>Écris ici le même numéro de version, puis publie : les bots la proposent dans l'heure.</li></ol><div class="row"><input id="rel-v" size="7" maxlength="12" placeholder="4.2" aria-label="Version"><input id="rel-n" class="flex1" maxlength="500" placeholder="Nouveautés, affichées aux joueurs" aria-label="Nouveautés"><button type="button" class="b g" data-do="publier">Publier</button></div><p class="note">À partir de la 4.0, un bot refuse tout fichier qui n'est pas signé avec ta clé ou dont la version ne correspond pas.</p></div>
+    <div class="card"><h3>Alertes sur ton téléphone</h3><div id="al">${chargement}</div></div>
     <div class="card"><h3>Ménage et export</h3><p class="note">${nf(n)} événements enregistrés. Une fois par jour, quand tu ouvres le panel, l'historique de plus de 90 jours et les vieux rapports sont effacés.${S.last_cleanup ? ` Dernier ménage : ${ago(S.last_cleanup)}.` : ""}</p><div class="row outils"><button type="button" class="b" data-do="menage">Faire le ménage maintenant</button></div><div class="row outils"><select id="mt-d" aria-label="Âge"><option value="90">Plus de 90 jours</option><option value="60">Plus de 60 jours</option><option value="30">Plus de 30 jours</option></select><button type="button" class="b t-bad" data-do="effacer-historique">Supprimer l'historique</button></div><div class="row outils"><button type="button" class="b t-bad" data-do="effacer-rapports">Supprimer les rapports corrigés de plus de 30 jours</button></div><div class="row"><button type="button" class="b" data-do="csv-historique">Exporter l'historique (30 jours)</button><button type="button" class="b" data-do="csv-joueurs">Exporter les joueurs</button></div></div></div>`);
-  $("st-lvl").value = de(ALVL, S.announce_level) ? S.announce_level : "info"; apercu();
+  $("st-lvl").value = de(ALVL, S.announce_level) ? S.announce_level : "info"; apercu(); carteAlertes();
+}
+
+// Le lien du salon Discord reste dans la base : le panel n'en connaît que la fin.
+const AL = [["problemes", "Farm arrêté, personnage inconscient, plus rien à manger ou à boire"], ["silences", "Plus de nouvelles du bot (PC éteint, internet coupé)"], ["fins", "Objectif atteint"], ["tous", "Pour tous les joueurs (sinon, seulement ton bot)"]];
+async function carteAlertes() {
+  const { data: a, error } = await sb.rpc("alertes_etat"), el = $("al"); if (!el) return null;
+  if (error || !a) { rendre(el, h`<p class="note">Pas encore installées dans la base de données.</p>`); return null; }
+  const etat = m => m.code >= 200 && m.code < 300 ? h`<span class="t-ok">reçu</span>` : m.code || m.erreur ? h`<span class="t-bad">refusé (${m.erreur || m.code})</span>` : "envoyé";
+  rendre(el, a.branche ? h`<div class="row outils">${pill("Branchées", "p-ok")}<span class="note">Lien terminé par ${a.fin}</span><div class="sp"></div><button type="button" class="b" data-do="al-essai">Envoyer un essai</button><button type="button" class="b t-bad" data-do="al-debrancher">Débrancher</button></div>
+    ${AL.map(([k, t]) => h`<label class="case"><input type="checkbox" data-chg="alertes" data-k="${k}" ${a[k] ? h`checked` : ""}> ${t}</label>`)}
+    <h3>Derniers messages</h3>${(a.derniers || []).length ? a.derniers.map(m => h`<div class="note">${fmt(m.ts)}, ${etat(m)} : ${String(m.texte || "").replaceAll("**", "").slice(0, 140)}</div>`) : h`<p class="note">Aucun pour l'instant.</p>`}`
+    : h`<p class="note">Un message sur ton Discord quand un farm s'arrête tout seul, ou quand un personnage n'a plus rien à manger ou à boire. Même si le PC s'éteint.</p>
+    <ol class="note"><li>Dans Discord, crée un salon privé, par exemple « alertes-bot ».</li><li>Ouvre ses réglages (roue dentée), puis Intégrations, Webhooks, Nouveau webhook, et « Copier l'URL du webhook ».</li><li>Colle ce lien ici. Ne le donne à personne : avec lui, on peut écrire dans ton salon.</li><li>Sur ton téléphone : appui long sur le salon, Notifications, « Tous les messages ».</li></ol>
+    <div class="row"><input id="al-lien" class="flex1" type="password" autocomplete="off" maxlength="200" placeholder="https://discord.com/api/webhooks/..." aria-label="Lien du webhook Discord"><button type="button" class="b g" data-do="al-brancher">Brancher</button></div>`);
+  return a;
+}
+async function essayerAlertes() {
+  if (!await faire(sb.rpc("alertes_essai"))) return;
+  dire("Essai envoyé...");
+  for (let i = 0; i < 5; i++) {                                                   // la réponse de Discord arrive une ou deux secondes après
+    await new Promise(r => setTimeout(r, 1500)); const a = await carteAlertes(), m = a && (a.derniers || [])[0]; if (!m) return;
+    if (m.code >= 200 && m.code < 300) return dire("C'est arrivé : regarde ton Discord.");
+    if (m.code || m.erreur) return dire([401, 403, 404].includes(m.code) ? "Discord ne connaît plus ce lien. Refais un webhook et colle le nouveau lien." : `Discord a refusé (${m.erreur || m.code}).`, true);
+  }
+  dire("Pas encore de réponse de Discord. Regarde dans ton salon.", true);
 }
 function apercu() { const t = $("st-ann").value.trim(); rendre($("st-prev"), t ? h`<label class="f">Aperçu</label>${banniere(t, $("st-lvl").value)}` : h``); }
 async function annoncer(t) { if (await faire(sb.from("app_settings").update({ announce: t || null, announce_level: $("st-lvl").value, updated_at: new Date().toISOString() }).eq("id", 1), t ? "Annonce publiée" : "Annonce effacée")) { if (!t) $("st-ann").value = ""; apercu(); loadSettingsRow(); } }
@@ -540,10 +567,14 @@ const ACTIONS = {
   "tg-archiver": d => tgPuis(sb.from("telegrams").update({ archived: !tg(d).archived }).eq("id", tg(d).id), tg(d).archived ? "Contact remis" : "Contact archivé"),
   "tg-supprimer": async d => { if (await boite({ titre: `Supprimer le n° ${tg(d).numero} ?`, texte: tg(d).is_public ? "Il disparaîtra pour tous les joueurs." : "C'est irréversible.", ok: "Supprimer", danger: true })) tgPuis(sb.from("telegrams").delete().eq("id", tg(d).id), "Contact supprimé"); },
   "annonce-publier": () => annoncer($("st-ann").value.trim()), "annonce-effacer": () => annoncer(""), publier,
+  "al-brancher": async () => { const l = $("al-lien").value.trim(); if (!l) return dire("Colle d'abord le lien.", true); if (await faire(sb.rpc("alertes_regler", { p_lien: l }))) { await carteAlertes(); essayerAlertes(); } },
+  "al-essai": essayerAlertes,
+  "al-debrancher": async () => { if (await boite({ titre: "Débrancher les alertes ?", texte: "Tu ne recevras plus de message sur Discord. Pense à supprimer aussi le webhook dans Discord.", ok: "Débrancher", danger: true }) && await faire(sb.rpc("alertes_regler", { p_lien: "" }), "Alertes débranchées")) carteAlertes(); },
   menage: async () => { dire("Ménage en cours..."); const d = await cleanup(true); dire(d ? `Effacé : ${pl(d.events, "événement")}, ${pl(d.reports, "rapport")}, ${pl((d.images || []).length, "image")}` : "Ménage impossible", !d); },
   "effacer-historique": () => effacer("events", q => q, Number($("mt-d").value), "événement"), "effacer-rapports": () => effacer("qte_reports", q => q.eq("status", "corrige"), 30, "rapport")
 };
 const CHANGEMENTS = {
+  alertes: async e => { if (!await faire(sb.rpc("alertes_regler", { p_options: { [e.dataset.k]: e.checked } }), "Enregistré")) e.checked = !e.checked; },
   choix: e => { if (e.checked) PSEL.add(e.dataset.id); else PSEL.delete(e.dataset.id); renderSelBar(); }, tous: e => { PLIST.forEach(id => e.checked ? PSEL.add(id) : PSEL.delete(id)); renderPlayers(); },
   opt: e => e.closest(".grid").querySelectorAll(".opt").forEach(o => o.classList.toggle("on", o.querySelector("input").checked)), rapport: () => saveReport("Enregistré"), apercu,
   inscriptions: async e => { const v = e.value === "1"; e.closest(".card").querySelectorAll(".opt").forEach(o => o.classList.toggle("on", o.querySelector("input").checked)); if (await faire(sb.from("app_settings").update({ auto_allow: v, updated_at: new Date().toISOString() }).eq("id", 1), v ? "Inscriptions libres" : "Inscriptions sur validation") && settings) settings.auto_allow = v; }

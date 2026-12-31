@@ -78,7 +78,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--cuivre);width:16px;hei
 textarea{width:100%;min-height:84px;resize:vertical}
 .w100{width:100%}.flex1{flex:1;min-width:150px}
 .search{flex:1;min-width:240px;max-width:340px}
-.case{display:flex;align-items:center;gap:7px;color:var(--doux);cursor:pointer}
+.case{display:flex;align-items:center;gap:7px;color:var(--doux);cursor:pointer}.case+.case{margin-top:9px}.case input{flex:none}
 label.f{display:block;color:var(--doux);font-size:12.5px;margin:13px 0 5px}
 .lnk{background:none;border:0;padding:0;font:inherit;color:var(--cuivre2);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .nom{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--texte);cursor:pointer;text-align:left}.nom:hover{color:var(--cuivre2)}
@@ -154,3 +154,4 @@ pre{background:var(--nuit);border-radius:9px;padding:11px;max-height:320px;overf
  .hbar{grid-template-columns:96px 1fr 50px}.formu{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:no-preference){.vbars i,.jauge i{transition:height .3s,width .3s}}
+.bot .note+.jauge{margin-top:7px}
